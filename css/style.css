@@ -385,8 +385,8 @@ h1 {
   align-items: center;
   justify-content: center;
   padding: 0;
-  /* 아래 디데이가 아이콘 바로 밑에 붙도록(사이드바 gap 4px을 상쇄) */
-  margin-bottom: -4px;
+  /* 아래 디데이와의 간격 3px (사이드바 gap 4px - 1px) */
+  margin-bottom: -1px;
 }
 .app-sidebar-close-btn svg {
   width: 18px;
@@ -462,7 +462,7 @@ h1 {
 }
 /* 디데이: 사이드바 맨 위 menu 아이콘 바로 아래, 제목(울집쭈 아카이브 / 관리자 모드 문구) 바로 위에
    제목 글씨와 같은 왼쪽 선(좌우 여백 8px)에 맞춰 놓습니다. 색은 포인트색, 글씨는 15px입니다.
-   위쪽은 아이콘에 붙이고(0px) 아래쪽은 제목과 5px 띄웁니다(사이드바 gap 4px + margin 1px). */
+   위쪽은 아이콘과 3px(닫기 버튼 margin-bottom -1px + 사이드바 gap 4px), 아래쪽은 제목과 5px(사이드바 gap 4px + margin 1px) 띄웁니다. */
 .app-sidebar-dday {
   padding: 0 8px;
   margin-bottom: 1px;
