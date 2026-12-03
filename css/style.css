@@ -459,23 +459,14 @@ h1 {
   width: 24px;
   height: 24px;
 }
-/* 디데이: 맨 아래 줄(도움말 아이콘 + 계정 표시) 바로 위, 계정 표시와 같은 오른쪽 끝에 맞춥니다.
-   남는 세로 공간을 이쪽이 밀어 올리도록 margin-top:auto를 이 요소가 가져가고, 아래 줄은 붙여
-   둡니다. 색은 포인트색이고 글씨는 날짜 항목(14px)보다 살짝 크게(17px) 합니다. */
+/* 디데이: 사이드바 맨 위, 제목(울집쭈 아카이브 / 관리자 모드 문구) 바로 위에 제목 글씨와 같은 왼쪽
+   선(좌우 여백 8px)에 맞춰 놓습니다. 색은 포인트색이고 글씨는 날짜 항목(14px)보다 살짝 크게
+   (17px) 합니다. */
 .app-sidebar-dday {
-  margin-top: auto;
-  /* 아래 줄은 도움말 버튼 높이(약 44px) 한가운데에 계정 표시가 있어서, 그냥 붙이면 계정 표시와
-     디데이 사이가 24px쯤 벌어져 보입니다. 아래 줄의 빈 윗부분과 겹치게 당겨서(-14px) 글씨끼리
-     10px쯤 떨어지게 합니다(오른쪽 끝에 놓여 왼쪽의 도움말 버튼과는 겹치지 않음). */
-  margin-bottom: -14px;
-  padding: 0 8px 2px 0;
-  text-align: right;
+  padding: 0 8px 6px;
   font-size: 17px;
   font-weight: 600;
   color: var(--accent);
-}
-.app-sidebar-dday + .app-sidebar-footer {
-  margin-top: 0;
 }
 .app-sidebar-credit {
   color: var(--muted);
