@@ -3430,4 +3430,8 @@ span.kakao-like-btn {
     padding-left: 16px;
     padding-right: 16px;
   }
+  /* 카드 안쪽 여백도 폰에서만 22px에서 18px로 줄입니다(X/카카오톡/SumOne 카드 공통). */
+  .card {
+    padding: 18px;
+  }
 }
