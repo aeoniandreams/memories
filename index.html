@@ -111,13 +111,15 @@
      닫는 버튼(연 버튼과 같은 아이콘), 그 아래 일본어 문구는 로그인
      화면과 같은 제목입니다. -->
 <div id="app-sidebar" class="app-sidebar" hidden>
-  <button id="sidebar-close-btn" class="app-sidebar-close-btn btn-ghost" type="button" aria-label="메뉴 닫기">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/><path d="M4 6h16"/><path d="M4 18h16"/></svg>
-  </button>
-  <!-- 디데이: 2024년 4월 24일을 1일로 센 "D+숫자" 형식(1일은 D+1, 1000일은 D+1000). 관리자/일반
-       모드 모두 보이고, 사이드바 맨 위 제목(울집쭈 아카이브, 관리자 모드면 "관리자 모드" 문구) 바로 위에 놓입니다. 값은 js/app.js의
-       updateSidebarDday가 사이드바를 열 때마다 오늘 날짜로 계산합니다. -->
-  <div id="sidebar-dday-text" class="app-sidebar-dday"></div>
+  <div class="app-sidebar-top">
+    <button id="sidebar-close-btn" class="app-sidebar-close-btn btn-ghost" type="button" aria-label="메뉴 닫기">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/><path d="M4 6h16"/><path d="M4 18h16"/></svg>
+    </button>
+    <!-- 디데이: 2024년 4월 24일을 1일로 센 "D+숫자" 형식(1일은 D+1, 1000일은 D+1000). 관리자/일반
+         모드 모두 보이고, 사이드바 맨 위 menu 아이콘(닫기 버튼)의 오른쪽에 같은 줄로 놓입니다. 값은 js/app.js의
+         updateSidebarDday가 사이드바를 열 때마다 오늘 날짜로 계산합니다. -->
+    <div id="sidebar-dday-text" class="app-sidebar-dday"></div>
+  </div>
 
   <div class="app-sidebar-title"><span id="app-sidebar-admin-badge" class="app-sidebar-admin-badge" hidden>관리자 모드</span>울집쭈 아카이브</div>
   <button id="sidebar-x-btn" class="app-sidebar-btn selected" type="button">
