@@ -740,7 +740,10 @@ h1 {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  min-width: 130px;
+  /* 알약 모양 버튼(.tag-filter-dropdown-btn)과 가로 폭을 똑같이 맞춥니다(.tag-filter-dropdown이
+     버튼 폭만큼만 차지하는 상자라 100%가 곧 버튼 폭). 선택지 글이 더 길면 말줄임표로 줄입니다. */
+  width: 100%;
+  min-width: 0;
   margin: 0;
   padding: 6px;
   list-style: none;
@@ -754,6 +757,9 @@ h1 {
   display: none;
 }
 .tag-filter-dropdown-option {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 8px 10px;
   border-radius: 7px;
   font-size: 13px;
@@ -3413,4 +3419,15 @@ span.kakao-like-btn {
 .message-row.comment-drop-target {
   background: var(--highlight-bg);
   border-radius: 12px;
+}
+
+/* 폰(폭 480px 이하 터치 기기): 카드 목록 바깥의 좌우 공백을 24px에서 16px로 줄입니다. 위쪽 정렬/태그
+   필터 줄(.toolbar)도 카드와 좌우가 맞도록 같이 줄입니다. X/카카오톡/SumOne 카드 목록이 같은 클래스를
+   써서 한꺼번에 적용됩니다. */
+@media (max-width: 480px) and (hover: none) and (pointer: coarse) {
+  .card-grid,
+  .toolbar {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
 }
