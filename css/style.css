@@ -3565,3 +3565,57 @@ mark.search-hit-mark {
   padding: 6px 12px;
   font-size: 13px;
 }
+
+/* 검색어 이동 버튼("‹ 1/5 ›"): 대화창(.modal-panel) 맨 끝에 높이 0짜리 sticky 줄을 두고, 스크롤해도 창 아래
+   가운데에 떠 있게 합니다. 지금 위치의 검색어(.is-current-hit)는 더 진한 형광펜 + 테두리로 표시합니다. */
+.search-hit-nav-wrap {
+  position: sticky;
+  bottom: 16px;
+  height: 0;
+  z-index: 6;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.search-hit-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font-size: 13px;
+  pointer-events: auto;
+}
+.search-hit-nav button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.search-hit-nav button:hover {
+  border-color: var(--accent);
+}
+.search-hit-nav button svg {
+  width: 16px;
+  height: 16px;
+}
+.search-hit-nav-count {
+  min-width: 40px;
+  text-align: center;
+  font-weight: 600;
+}
+mark.search-hit-mark.is-current-hit {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  outline: 2px solid var(--accent);
+}

@@ -696,6 +696,60 @@ function scrollToSearchMark(mark, sizeWatchEl) {
   timer = setTimeout(stop, 2500);
 }
 
+// 검색어가 두 군데 이상이면 대화창 아래쪽 가운데에 "‹ 1/5 ›" 이동 버튼을 띄웁니다. 누르면 이전/다음
+// 검색어로 부드럽게 스크롤하고, 지금 위치의 검색어만 진한 형광펜으로 표시합니다(.is-current-hit).
+// 창(.modal-panel)이 스크롤되는 곳이라 맨 끝에 높이 0짜리 sticky 줄을 두고 그 안에 버튼을 띄웁니다.
+// 상단바의 위/아래 화살표(코멘트 이동용)와는 별개입니다.
+function attachSearchHitNav(modalEl, scopeEl, needle) {
+  const panel = modalEl.querySelector(".modal-panel");
+  if (!panel) return;
+  const old = panel.querySelector(":scope > .search-hit-nav-wrap");
+  if (old) old.remove();
+  if (!needle) return;
+  const getMarks = () => Array.from(scopeEl.querySelectorAll("mark.search-hit-mark"));
+  const firstMarks = getMarks();
+  if (firstMarks.length === 0) return;
+  firstMarks[0].classList.add("is-current-hit");
+  if (firstMarks.length < 2) return;
+
+  const wrap = document.createElement("div");
+  wrap.className = "search-hit-nav-wrap";
+  const nav = document.createElement("div");
+  nav.className = "search-hit-nav";
+  const prevBtn = document.createElement("button");
+  prevBtn.type = "button";
+  prevBtn.setAttribute("aria-label", "이전 검색어");
+  prevBtn.innerHTML = CHEVRON_LEFT_ICON_SVG;
+  const count = document.createElement("span");
+  count.className = "search-hit-nav-count";
+  const nextBtn = document.createElement("button");
+  nextBtn.type = "button";
+  nextBtn.setAttribute("aria-label", "다음 검색어");
+  nextBtn.innerHTML = CHEVRON_RIGHT_ICON_SVG;
+  nav.append(prevBtn, count, nextBtn);
+  wrap.appendChild(nav);
+  panel.appendChild(wrap);
+
+  let current = 0;
+  const show = (scroll) => {
+    const marks = getMarks();
+    if (marks.length === 0) return;
+    current = ((current % marks.length) + marks.length) % marks.length;
+    marks.forEach((m, i) => m.classList.toggle("is-current-hit", i === current));
+    count.textContent = current + 1 + "/" + marks.length;
+    if (scroll) marks[current].scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+  prevBtn.addEventListener("click", () => {
+    current -= 1;
+    show(true);
+  });
+  nextBtn.addEventListener("click", () => {
+    current += 1;
+    show(true);
+  });
+  show(false);
+}
+
 // 빈 화면 문구: 카드는 있는데 검색 때문에 하나도 안 남았으면 검색 결과 없음 문구를, 아니면 원래
 // 문구(HTML에 적어둔 것)를 보여줍니다.
 function setEmptyStateText(el, searchMiss) {
@@ -1044,6 +1098,7 @@ async function openDetail(id, data, searchNeedle) {
   const needle = searchNeedle !== undefined ? searchNeedle : sameCardReopen ? detailThread.dataset.searchNeedle || "" : "";
   const firstMark = markSearchInThread(detailThread, ".tweet-text", needle);
   if (searchNeedle) scrollToSearchMark(firstMark, detailThread);
+  attachSearchHitNav(detailModal, detailThread, needle);
 }
 
 function applyTweetThreadHighlights(highlights, editing = false) {
@@ -4905,6 +4960,7 @@ async function openKakaoDetail(id, data, searchNeedle) {
     searchNeedle !== undefined ? searchNeedle : sameCardReopen ? kakaoDetailThread.dataset.searchNeedle || "" : "";
   const firstMark = markSearchInThread(kakaoDetailThread, ".kakao-bubble", needle);
   if (searchNeedle) scrollToSearchMark(firstMark, kakaoDetailThread);
+  attachSearchHitNav(kakaoDetailModal, kakaoDetailThread, needle);
 }
 
 // 화면만 닫습니다(히스토리는 건드리지 않음). 폰 뒤로가기(popstate)가 이미 히스토리를
@@ -5575,6 +5631,7 @@ async function openSumoneDetail(id, data, searchNeedle) {
   renderSumoneDetail();
   sumoneDetailPanel.scrollTop = 0;
   if (searchNeedle) scrollToSearchMark(sumoneDetailContent.querySelector("mark.search-hit-mark"), sumoneDetailContent);
+  attachSearchHitNav(sumoneDetailModal, sumoneDetailContent, currentSumoneSearchNeedle);
 }
 
 function renderSumoneDetail() {
