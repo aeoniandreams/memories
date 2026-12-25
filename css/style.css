@@ -318,17 +318,17 @@ h1 {
   gap: 8px;
 }
 
-/* 상단바 검색창(X/카카오톡/SumOne 화면). 데스크탑에서는 제목(memories)과 오른쪽 버튼들 사이
-   가운데에 놓입니다. 폭이 좁은 화면(600px 이하)에서는 상단바가 비좁아서, 돋보기 버튼
-   (.header-search-toggle)을 눌렀을 때만 그 화면 상단바 아래 줄에 펼쳐집니다(.app-header.search-open). */
+/* 상단바 검색창(X/카카오톡/SumOne 화면). 데스크탑에서는 오른쪽 버튼 묶음(관리자 모드면 + 버튼,
+   일반 모드면 알림 버튼부터) 바로 왼쪽에 오른쪽 정렬로 놓입니다. 폭이 좁은 화면(600px 이하)에서는
+   상단바가 비좁아서, 돋보기 버튼(.header-search-toggle)을 눌렀을 때만 그 화면 상단바 아래 줄에
+   부드럽게 펼쳐집니다(.app-header.search-open). */
 .header-search {
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1 1 auto;
-  max-width: 320px;
+  flex: 0 1 280px;
   min-width: 0;
-  margin: 0 16px;
+  margin: 0 16px 0 auto;
 }
 .header-search-icon {
   position: absolute;
@@ -402,15 +402,25 @@ h1 {
   .app-header {
     padding-right: 20px;
   }
+  /* 닫힌 상태: 높이/투명도 0으로 접어 두고(visibility로 키보드 이동/스크린리더에서도 제외),
+     열 때 위에서 아래로 슬며시 펼쳐집니다. 닫을 땐 접힌 뒤에 visibility를 숨깁니다. */
   .header-search {
-    display: none;
     order: 3;
     flex: 1 0 100%;
     max-width: none;
-    margin: 12px 0 0;
+    max-height: 0;
+    margin: 0;
+    opacity: 0;
+    overflow: hidden;
+    visibility: hidden;
+    transition: max-height 0.25s ease, margin-top 0.25s ease, opacity 0.18s ease, visibility 0s linear 0.25s;
   }
   .app-header.search-open .header-search {
-    display: flex;
+    max-height: 48px;
+    margin-top: 12px;
+    opacity: 1;
+    visibility: visible;
+    transition: max-height 0.25s ease, margin-top 0.25s ease, opacity 0.22s ease 0.05s, visibility 0s;
   }
   /* 16px 미만이면 iOS 사파리가 입력창을 누를 때 화면을 확대해버립니다. */
   .header-search-input {
