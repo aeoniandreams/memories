@@ -3586,7 +3586,8 @@ mark.search-hit-mark {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  /* 뒤에 있는 본문과 확실히 구분되도록 그림자를 넓고 진하게(아래로 6px, 번짐 24px) + 얇은 윤곽선 */
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3), 0 1px 4px rgba(0, 0, 0, 0.2);
   font-size: 13px;
   pointer-events: auto;
 }

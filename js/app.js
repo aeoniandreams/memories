@@ -707,6 +707,9 @@ function attachSearchHitNav(modalEl, scopeEl, needle) {
   if (old) old.remove();
   if (!needle) return;
   const getMarks = () => Array.from(scopeEl.querySelectorAll("mark.search-hit-mark"));
+  // 이전에 붙여둔 "본문 다시 그림" 감시가 있으면 먼저 걷어냅니다(카드를 다시 열 때마다 새로 붙임).
+  if (scopeEl._searchNavAbort) scopeEl._searchNavAbort.abort();
+  scopeEl._searchNavAbort = null;
   const firstMarks = getMarks();
   if (firstMarks.length === 0) return;
   firstMarks[0].classList.add("is-current-hit");
@@ -748,6 +751,10 @@ function attachSearchHitNav(modalEl, scopeEl, needle) {
     show(true);
   });
   show(false);
+  // 코멘트 창을 열고 닫는 등으로 본문이 다시 그려져 지금 위치 표시가 풀리면 같은 번호로 다시 칠합니다.
+  const abort = new AbortController();
+  scopeEl._searchNavAbort = abort;
+  scopeEl.addEventListener("search-marks-rebuilt", () => show(false), { signal: abort.signal });
 }
 
 // 빈 화면 문구: 카드는 있는데 검색 때문에 하나도 안 남았으면 검색 결과 없음 문구를, 아니면 원래
@@ -2059,6 +2066,8 @@ function applyThreadHighlights(threadEl, rowSelector, textSelector, originalText
       textEl.appendChild(span);
     }
   });
+  // 본문을 다시 그렸으니, 검색어 이동 버튼(attachSearchHitNav)이 "지금 위치" 표시를 다시 칠하도록 알립니다.
+  threadEl.dispatchEvent(new Event("search-marks-rebuilt"));
 }
 
 // 스레드 안에서 드래그로 문구를 고르면 onCaptured(targetKey, text)를 불러줍니다.
