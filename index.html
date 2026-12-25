@@ -296,6 +296,7 @@
   </header>
 
   <div class="toolbar sumone-toolbar">
+    <button id="sumone-ocr-all-btn" class="btn-secondary" type="button" hidden>이미지 글 일괄 읽기</button>
     <button id="sumone-sort-toggle-btn" class="btn-secondary" type="button">최신순 ▾</button>
   </div>
 
@@ -424,7 +425,7 @@
   </div>
 </div>
 
-<!-- SumOne 카드 새로 만들기/수정 공용 폼. 제목/이미지 URL/내용 세 칸뿐이라
+<!-- SumOne 카드 새로 만들기/수정 공용 폼. 제목/날짜/이미지 URL/내용/이미지 속 글(검색용)이라
      새로 만들기와 수정을 같은 폼으로 씁니다(관리자 전용). -->
 <div id="sumone-form-modal" class="modal-overlay" hidden>
   <div class="modal-panel">
@@ -443,6 +444,12 @@
       <input type="text" id="sumone-image-input" placeholder="https://..." />
       <label for="sumone-content-input">내용</label>
       <textarea id="sumone-content-input" rows="8" placeholder="내용을 입력하세요"></textarea>
+      <label for="sumone-imagetext-input">이미지 속 글 (검색할 때만 쓰이고 카드에는 보이지 않아요)</label>
+      <textarea id="sumone-imagetext-input" rows="5" placeholder="이미지 URL을 넣으면 이미지에서 글을 읽어 자동으로 채워요. 틀린 글자는 직접 고쳐도 돼요."></textarea>
+      <div class="sumone-imagetext-row">
+        <span id="sumone-imagetext-status" class="sumone-imagetext-status"></span>
+        <button type="button" id="sumone-imagetext-reread-btn" class="btn-secondary">이미지에서 다시 읽기</button>
+      </div>
     </div>
   </div>
 </div>

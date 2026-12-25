@@ -3546,3 +3546,22 @@ mark.search-hit-mark {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+
+/* SumOne 카드 폼의 "이미지 속 글" 칸 아래 줄: 읽기 상태 문구 + 다시 읽기 버튼. */
+.sumone-imagetext-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sumone-imagetext-status {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sumone-imagetext-row .btn-secondary {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  font-size: 13px;
+}

@@ -443,6 +443,7 @@ function applyAdminUI() {
   kakaoDetailEditBtn.hidden = !isAdmin;
   kakaoDetailDeleteBtn.hidden = !isAdmin;
   sumoneNewCardBtn.hidden = !isAdmin;
+  sumoneOcrAllBtn.hidden = !isAdmin;
   sumoneDetailEditBtn.hidden = !isAdmin;
   sumoneDetailDeleteBtn.hidden = !isAdmin;
   galleryManageBtn.hidden = !isAdmin;
@@ -601,7 +602,7 @@ document.addEventListener(
 // 화면마다 따로입니다(한 화면에서 입력한 검색어가 다른 화면에는 적용되지 않음). 검색어가 들어 있는
 // 대화의 카드만 목록에 남기며, 카드 안 어디에 들어 있는지는 따로 표시하지 않습니다. 대소문자는
 // 구분하지 않고 검색어 전체(띄어쓰기 포함)가 그대로 들어 있는 경우만 맞는 것으로 칩니다.
-// 검색 대상: X/카카오톡은 대화 내용(각 메시지의 글)만, SumOne은 제목과 내용만입니다. 이름/아이디/태그,
+// 검색 대상: X/카카오톡은 대화 내용(각 메시지의 글)만, SumOne은 제목과 내용, 이미지 속 글(imageText, OCR로 읽어 저장한 것)입니다. 이름/아이디/태그,
 // 이미지 설명, 나중에 달린 코멘트는 검색하지 않습니다.
 const SEARCH_EMPTY_TEXT = "검색 결과가 없어요.";
 const searchNeedles = { x: "", kakao: "", sumone: "" }; // 공백 정리·소문자 처리된 검색어, 빈 문자열이면 검색 중이 아님
@@ -623,7 +624,7 @@ function kakaoCardMatchesSearch(data) {
 }
 function sumoneCardMatchesSearch(data) {
   if (!searchNeedles.sumone) return true;
-  return searchPartsMatch("sumone", [data.title, data.content]);
+  return searchPartsMatch("sumone", [data.title, data.content, data.imageText]);
 }
 function renderSectionGrid(section) {
   if (section === "x") renderCardGrid();
@@ -3424,6 +3425,10 @@ const sumoneTitleInput = document.getElementById("sumone-title-input");
 const sumoneDateInput = document.getElementById("sumone-date-input");
 const sumoneImageInput = document.getElementById("sumone-image-input");
 const sumoneContentInput = document.getElementById("sumone-content-input");
+const sumoneImageTextInput = document.getElementById("sumone-imagetext-input");
+const sumoneImageTextStatus = document.getElementById("sumone-imagetext-status");
+const sumoneImageTextRereadBtn = document.getElementById("sumone-imagetext-reread-btn");
+const sumoneOcrAllBtn = document.getElementById("sumone-ocr-all-btn");
 
 const sumoneDetailModal = document.getElementById("sumone-detail-modal");
 const sumoneDetailCloseBtn = document.getElementById("sumone-detail-close-btn");
@@ -5280,19 +5285,148 @@ function renderSumoneCardGrid() {
   });
 }
 
+// ---------- SumOne 이미지 속 글 읽기(OCR, 검색용) ----------
+// 이미지 안의 글자를 검색할 수 있도록, 관리자의 브라우저에서 Tesseract.js(한국어+영어+일본어)로 이미지를
+// 읽어 카드의 imageText 필드에 글로 저장해 둡니다. 일반 모드는 이 프로그램/인식 데이터를 받지 않고, 저장된
+// 글만 받아서 검색합니다. 프로그램과 인식 데이터는 이 기능을 쓸 때(카드 폼에서 이미지 URL을 넣거나, 일괄
+// 읽기를 누를 때)만 처음 한 번 내려받습니다(브라우저에 저장되어 다음부턴 다시 받지 않음).
+// - 인식 정확도를 높이려고 이미지를 2배까지 키우고 흑백 대비를 높인 뒤 읽습니다.
+// - 이미지 서버가 다른 사이트의 읽기를 막아 두면(CORS) 읽을 수 없고, 그땐 직접 입력하면 됩니다.
+const TESSERACT_SRC = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+const TESSERACT_SRI = "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F";
+const TESSDATA_PATH = "https://tessdata.projectnaptha.com/4.0.0_fast"; // 가벼운 인식 데이터(한/영/일 합쳐 약 4.5MB)
+let tesseractLoadPromise = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (!tesseractLoadPromise) {
+    tesseractLoadPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = TESSERACT_SRC;
+      script.integrity = TESSERACT_SRI;
+      script.crossOrigin = "anonymous";
+      script.onload = () => resolve(window.Tesseract);
+      script.onerror = () => {
+        tesseractLoadPromise = null;
+        reject(new Error("글자 인식 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요."));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return tesseractLoadPromise;
+}
+async function createOcrWorker() {
+  const Tesseract = await loadTesseract();
+  return Tesseract.createWorker("kor+eng+jpn", 1, { langPath: TESSDATA_PATH });
+}
+async function imageUrlToOcrBlob(url) {
+  let blob;
+  try {
+    const res = await fetch(url, { mode: "cors", referrerPolicy: "no-referrer" });
+    if (!res.ok) throw new Error("bad status");
+    blob = await res.blob();
+  } catch (e) {
+    throw new Error("이미지 서버가 다른 사이트에서 이미지를 읽는 걸 허용하지 않아 글을 읽지 못했어요. 직접 입력해 주세요.");
+  }
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(blob);
+  } catch (e) {
+    throw new Error("이미지를 열지 못해 글을 읽지 못했어요.");
+  }
+  const scale = Math.min(2, Math.max(1, 2160 / bitmap.width));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const px = imageData.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const gray = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    const v = gray > 150 ? 255 : gray < 110 ? 0 : ((gray - 110) * 255) / 40;
+    px[i] = px[i + 1] = px[i + 2] = v;
+  }
+  ctx.putImageData(imageData, 0, 0);
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+}
+async function ocrImageUrl(worker, url) {
+  const blob = await imageUrlToOcrBlob(url);
+  const result = await worker.recognize(blob);
+  return String(result.data.text || "")
+    .split("\n")
+    .map((line) => line.trim().replace(/\s{2,}/g, " "))
+    .filter(Boolean)
+    .join("\n");
+}
+
 // ---------- SumOne 카드 새로 만들기/수정 ----------
+let sumoneOcrJob = null; // 폼에서 진행 중이거나 끝난 읽기 작업 { url, done, ok, promise }
+let sumoneImageTextAuto = ""; // 마지막으로 자동으로 채운 글(그 뒤 직접 고쳤는지 알아보려고 보관)
+function setSumoneImageTextStatus(text) {
+  sumoneImageTextStatus.textContent = text;
+}
 function openSumoneForm(id, data) {
   sumoneEditTargetId = id || null;
   sumoneTitleInput.value = data ? data.title || "" : "";
   sumoneDateInput.value = data ? data.dateDisplay || "" : "";
   sumoneImageInput.value = data ? data.imageUrl || "" : "";
   sumoneContentInput.value = data ? data.content || "" : "";
+  sumoneImageTextInput.value = data && typeof data.imageText === "string" ? data.imageText : "";
+  sumoneImageTextAuto = sumoneImageTextInput.value;
+  sumoneOcrJob = null;
+  setSumoneImageTextStatus("");
   sumoneFormModal.hidden = false;
 }
 function closeSumoneForm() {
   sumoneFormModal.hidden = true;
   sumoneEditTargetId = null;
+  sumoneOcrJob = null; // 진행 중이던 읽기 결과는 버립니다
 }
+
+// 폼의 이미지 URL에서 글을 읽어 "이미지 속 글" 칸에 채웁니다. 칸에 직접 쓴 글이 있으면 덮어쓰지 않습니다
+// (force일 때만 덮어씀).
+function readSumoneFormImageText(force = false) {
+  const url = sumoneImageInput.value.trim();
+  if (!url || !safeImgSrc(url)) {
+    setSumoneImageTextStatus(force ? "먼저 이미지 URL을 입력해 주세요." : "");
+    return Promise.resolve();
+  }
+  const current = sumoneImageTextInput.value;
+  if (!force && current.trim() && current !== sumoneImageTextAuto) return Promise.resolve();
+  if (current === sumoneImageTextAuto) {
+    sumoneImageTextInput.value = ""; // 이전 이미지에서 자동으로 읽은 글이면 지우고 새로 읽습니다
+    sumoneImageTextAuto = "";
+  }
+  const job = { url, done: false, ok: false, promise: null };
+  sumoneOcrJob = job;
+  setSumoneImageTextStatus("이미지에서 글을 읽는 중… (처음엔 인식 데이터를 내려받느라 조금 걸려요)");
+  job.promise = (async () => {
+    let worker = null;
+    try {
+      worker = await createOcrWorker();
+      const text = await ocrImageUrl(worker, url);
+      if (sumoneOcrJob !== job) return;
+      sumoneImageTextInput.value = text;
+      sumoneImageTextAuto = text;
+      job.ok = true;
+      setSumoneImageTextStatus(text ? "읽었어요. 틀린 글자는 직접 고쳐도 돼요." : "이미지에서 읽은 글이 없어요.");
+    } catch (e) {
+      if (sumoneOcrJob === job) setSumoneImageTextStatus(e.message || "글을 읽지 못했어요. 직접 입력해 주세요.");
+    } finally {
+      job.done = true;
+      if (worker) worker.terminate();
+    }
+  })();
+  return job.promise;
+}
+sumoneImageInput.addEventListener("change", () => readSumoneFormImageText(false));
+sumoneImageTextRereadBtn.addEventListener("click", () => {
+  const current = sumoneImageTextInput.value;
+  if (current.trim() && current !== sumoneImageTextAuto && !confirm("지금 칸에 적힌 글을 지우고 이미지에서 다시 읽을까요?")) return;
+  readSumoneFormImageText(true);
+});
+
 sumoneNewCardBtn.addEventListener("click", () => openSumoneForm(null, null));
 sumoneFormCloseBtn.addEventListener("click", closeSumoneForm);
 sumoneFormModal.addEventListener("click", (e) => {
@@ -5305,26 +5439,108 @@ sumoneFormSaveBtn.addEventListener("click", async () => {
     alert("제목을 입력해주세요.");
     return;
   }
-  const dateDisplay = sumoneDateInput.value.trim();
-  const payload = {
-    title,
-    dateDisplay,
-    dateSort: toDateSort(dateDisplay), // Firestore가 이 필드로 정렬하니 항상 채워둡니다(없으면 목록 정렬에서 아예 빠짐).
-    imageUrl: sumoneImageInput.value.trim(),
-    content: sumoneContentInput.value.trim(),
-  };
+  const imageUrl = sumoneImageInput.value.trim();
 
-  if (sumoneEditTargetId) {
-    await updateDoc(doc(db, "sumoneCards", sumoneEditTargetId), payload);
-    if (currentSumoneDetailId === sumoneEditTargetId) {
-      currentSumoneDetailData = { ...currentSumoneDetailData, ...payload };
-      renderSumoneDetail();
+  // 이미지가 있는데 아직 글을 안 읽었으면(URL을 입력만 하고 바로 저장 등) 저장 전에 읽고, 읽는 중이면 끝나길 기다립니다.
+  const saveBtnLabel = sumoneFormSaveBtn.textContent;
+  sumoneFormSaveBtn.disabled = true;
+  try {
+    if (imageUrl && safeImgSrc(imageUrl)) {
+      if (!sumoneImageTextInput.value.trim() && !(sumoneOcrJob && sumoneOcrJob.url === imageUrl)) {
+        sumoneFormSaveBtn.textContent = "읽는 중…";
+        await readSumoneFormImageText(false);
+      } else if (sumoneOcrJob && sumoneOcrJob.url === imageUrl && !sumoneOcrJob.done) {
+        sumoneFormSaveBtn.textContent = "읽는 중…";
+        await sumoneOcrJob.promise;
+      }
     }
-  } else {
-    await addDoc(collection(db, "sumoneCards"), { ...payload, createdAt: serverTimestamp() });
+
+    const dateDisplay = sumoneDateInput.value.trim();
+    const payload = {
+      title,
+      dateDisplay,
+      dateSort: toDateSort(dateDisplay), // Firestore가 이 필드로 정렬하니 항상 채워둡니다(없으면 목록 정렬에서 아예 빠짐).
+      imageUrl,
+      content: sumoneContentInput.value.trim(),
+    };
+    // 이미지 속 글: 글이 있거나, 이미지가 없거나, 읽기에 성공했을 때만 저장합니다(읽기에 실패했는데 칸도 비어 있으면
+    // 필드를 건드리지 않아서, 나중에 일괄 읽기로 다시 시도할 수 있게 둡니다).
+    const imageText = sumoneImageTextInput.value.trim();
+    if (imageText || !imageUrl || (sumoneOcrJob && sumoneOcrJob.url === imageUrl && sumoneOcrJob.ok)) {
+      payload.imageText = imageText;
+    }
+
+    if (sumoneEditTargetId) {
+      await updateDoc(doc(db, "sumoneCards", sumoneEditTargetId), payload);
+      if (currentSumoneDetailId === sumoneEditTargetId) {
+        currentSumoneDetailData = { ...currentSumoneDetailData, ...payload };
+        renderSumoneDetail();
+      }
+    } else {
+      await addDoc(collection(db, "sumoneCards"), { ...payload, createdAt: serverTimestamp() });
+    }
+    closeSumoneForm();
+    loadSumoneCards();
+  } finally {
+    sumoneFormSaveBtn.disabled = false;
+    sumoneFormSaveBtn.textContent = saveBtnLabel;
   }
-  closeSumoneForm();
-  loadSumoneCards();
+});
+
+// 이미지 글을 아직 안 읽은 SumOne 카드(이미지가 있고 imageText 필드가 없는 카드)를 모두 읽어 저장합니다.
+// 나중에 추가한 카드도 이때 같이 읽고, 이미 읽은 카드(직접 고친 글 포함)는 건너뜁니다.
+sumoneOcrAllBtn.addEventListener("click", async () => {
+  if (!isAdmin) return;
+  const targets = loadedSumoneCards.filter(({ data }) => safeImgSrc(data.imageUrl) && typeof data.imageText !== "string");
+  if (targets.length === 0) {
+    alert("새로 읽을 카드가 없어요. 이미 읽은 카드는 건너뛰어요.");
+    return;
+  }
+  if (
+    !confirm(
+      "이미지 글을 아직 안 읽은 카드 " +
+        targets.length +
+        "장을 읽어요. 한 장에 몇 초씩 걸리고, 처음엔 인식 데이터(약 5MB)를 내려받아요. 진행할까요?"
+    )
+  )
+    return;
+
+  const label = sumoneOcrAllBtn.textContent;
+  sumoneOcrAllBtn.disabled = true;
+  let worker = null;
+  let okCount = 0;
+  const failed = [];
+  try {
+    sumoneOcrAllBtn.textContent = "준비 중…";
+    worker = await createOcrWorker();
+    for (let i = 0; i < targets.length; i += 1) {
+      const { id, data } = targets[i];
+      sumoneOcrAllBtn.textContent = "읽는 중 " + (i + 1) + "/" + targets.length;
+      try {
+        const text = await ocrImageUrl(worker, data.imageUrl);
+        await updateDoc(doc(db, "sumoneCards", id), { imageText: text });
+        data.imageText = text;
+        okCount += 1;
+      } catch (e) {
+        console.error("SumOne 이미지 글 읽기 실패", id, e);
+        failed.push(data.title || id);
+      }
+    }
+  } catch (e) {
+    alert(e.message || "글자 인식을 시작하지 못했어요.");
+  } finally {
+    if (worker) worker.terminate();
+    sumoneOcrAllBtn.disabled = false;
+    sumoneOcrAllBtn.textContent = label;
+    renderSumoneCardGrid();
+  }
+  if (okCount || failed.length) {
+    alert(
+      okCount +
+        "장을 읽어서 저장했어요." +
+        (failed.length ? "\n읽지 못한 카드 " + failed.length + "장(이미지 서버가 막았거나 이미지가 열리지 않음): " + failed.join(", ") : "")
+    );
+  }
 });
 
 // ---------- SumOne 카드 상세 보기 ----------
