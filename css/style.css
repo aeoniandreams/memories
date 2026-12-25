@@ -503,8 +503,8 @@ h1 {
   margin: -6px 0;
 }
 .app-sidebar-top-row .app-sidebar-help-btn svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
 }
 
 .app-sidebar-title {
@@ -571,6 +571,9 @@ h1 {
 }
 .app-sidebar-logout-btn {
   flex-shrink: 0;
+  /* 오른쪽 @계정 글씨(.app-sidebar-credit)가 3px 아래로 내려가 있어서 같은 만큼 내려 같은 줄에 맞춥니다. */
+  position: relative;
+  top: 3px;
 }
 .app-sidebar-logout-btn svg {
   width: 16px;
