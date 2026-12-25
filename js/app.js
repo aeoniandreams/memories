@@ -283,10 +283,17 @@ function applyThemeIcon() {
   themeToggleBtns.forEach((btn) => { btn.innerHTML = svg; });
 }
 
+let themeFadeTimer = null;
 themeToggleBtns.forEach((btn) => {
   btn.addEventListener("click", () => {
     const next = getEffectiveTheme() === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
+    // 전환하는 동안만 theme-fading 클래스를 붙여서 색이 서서히 바뀌게 합니다(css/style.css 참고).
+    // 평소에 항상 붙여두면 다른 동작(호버 등)까지 느려져서, 전환 직후 0.5초 뒤에 떼어냅니다.
+    const root = document.documentElement;
+    root.classList.add("theme-fading");
+    clearTimeout(themeFadeTimer);
+    themeFadeTimer = setTimeout(() => root.classList.remove("theme-fading"), 500);
+    root.setAttribute("data-theme", next);
     try {
       localStorage.setItem("memories-theme", next);
     } catch (e) {
