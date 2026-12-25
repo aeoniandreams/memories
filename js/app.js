@@ -631,6 +631,70 @@ function renderSectionGrid(section) {
     if (kakaoCardsLoaded) renderKakaoCardGrid();
   } else if (sumoneCardsLoaded) renderSumoneCardGrid();
 }
+// ---------- 검색어 형광펜 / 첫 검색어로 자동 스크롤 ----------
+// 검색 중인 목록에서 카드를 열면(openDetail/openKakaoDetail/openSumoneDetail의 searchNeedle 인자),
+// 그 카드 안의 검색어를 전부 파란 형광펜(.search-hit-mark)으로 칠하고, 화면을 가장 첫 검색어가 있는
+// 곳으로 자동으로 옮겨줍니다. 그다음 검색어는 직접 스크롤해서 찾습니다.
+// 글자 위치를 그대로 쓰려고 NFC로 정규화한 글에서 찾고(화면에서는 똑같이 보임), 소문자로 바꿨을 때
+// 글자 수가 달라지는 드문 글자가 섞여 있으면 그 글은 형광펜을 생략합니다.
+function setTextWithSearchMarks(el, text, needle) {
+  const nfc = String(text == null ? "" : text).normalize("NFC");
+  const lower = nfc.toLowerCase();
+  if (!needle || lower.length !== nfc.length || !lower.includes(needle)) {
+    el.textContent = text == null ? "" : text;
+    return null;
+  }
+  el.textContent = "";
+  let first = null;
+  let cursor = 0;
+  let idx = lower.indexOf(needle);
+  while (idx !== -1) {
+    if (idx > cursor) el.appendChild(document.createTextNode(nfc.slice(cursor, idx)));
+    const mark = document.createElement("mark");
+    mark.className = "search-hit-mark";
+    mark.textContent = nfc.slice(idx, idx + needle.length);
+    el.appendChild(mark);
+    if (!first) first = mark;
+    cursor = idx + needle.length;
+    idx = lower.indexOf(needle, cursor);
+  }
+  if (cursor < nfc.length) el.appendChild(document.createTextNode(nfc.slice(cursor)));
+  return first;
+}
+// threadEl 안의 textSelector 글들(대화 순서대로)에 형광펜을 칠하고, 가장 첫 형광펜을 돌려줍니다.
+function markSearchInThread(threadEl, textSelector, needle) {
+  if (needle) threadEl.dataset.searchNeedle = needle;
+  else delete threadEl.dataset.searchNeedle;
+  if (!needle) return null;
+  let first = null;
+  threadEl.querySelectorAll(textSelector).forEach((el) => {
+    const mark = setTextWithSearchMarks(el, el.textContent, needle);
+    if (mark && !first) first = mark;
+  });
+  return first;
+}
+// mark를 화면 가운데로 스크롤합니다. 이미지가 뒤늦게 자리를 잡으며 높이가 바뀌면 위치가 밀리므로,
+// 사용자가 직접 스크롤/클릭하기 전까지(최대 2.5초)는 크기가 바뀔 때마다 다시 맞춥니다.
+function scrollToSearchMark(mark, sizeWatchEl) {
+  if (!mark) return;
+  const go = () => mark.scrollIntoView({ block: "center" });
+  go();
+  let observer = null;
+  let timer = null;
+  const events = ["wheel", "touchstart", "pointerdown", "keydown"];
+  const stop = () => {
+    if (observer) observer.disconnect();
+    clearTimeout(timer);
+    events.forEach((t) => window.removeEventListener(t, stop, true));
+  };
+  if (typeof ResizeObserver === "function" && sizeWatchEl) {
+    observer = new ResizeObserver(go);
+    observer.observe(sizeWatchEl);
+  }
+  events.forEach((t) => window.addEventListener(t, stop, true));
+  timer = setTimeout(stop, 2500);
+}
+
 // 빈 화면 문구: 카드는 있는데 검색 때문에 하나도 안 남았으면 검색 결과 없음 문구를, 아니면 원래
 // 문구(HTML에 적어둔 것)를 보여줍니다.
 function setEmptyStateText(el, searchMiss) {
@@ -819,7 +883,7 @@ function renderCardGrid() {
 
     markCardHasNewComment(card, "x", id);
 
-    card.addEventListener("click", () => openDetail(id, data));
+    card.addEventListener("click", () => openDetail(id, data, searchNeedles.x));
 
     // 카드는 자기 분량대로만 높이를 갖고(같은 줄의 긴 카드에 맞춰 자동으로 늘어나지 않음),
     // 같은 줄 카드끼리의 높이 맞추기는 아래 layoutCardHeights가 정합니다.
@@ -943,7 +1007,10 @@ function normalizeCommentDoc(data) {
 }
 
 // ---------- 상세보기 모달 ----------
-async function openDetail(id, data) {
+// searchNeedle: 검색 중인 목록에서 연 거면 그 검색어(형광펜 + 첫 검색어로 자동 스크롤), ""이면 일반으로 열기,
+// 생략하면(같은 카드를 다시 그릴 때) 지금 칠해둔 형광펜을 그대로 유지합니다.
+async function openDetail(id, data, searchNeedle) {
+  const sameCardReopen = currentDetailCardId === id;
   currentDetailCardId = id;
   currentDetailData = data;
   markCardSeen("x", id);
@@ -972,6 +1039,10 @@ async function openDetail(id, data) {
     tweetOriginalTextByKey.set(key, msg.text || "");
     detailThread.appendChild(renderMessageRow(msg, index, key, currentTweetComments.get(key)));
   });
+
+  const needle = searchNeedle !== undefined ? searchNeedle : sameCardReopen ? detailThread.dataset.searchNeedle || "" : "";
+  const firstMark = markSearchInThread(detailThread, ".tweet-text", needle);
+  if (searchNeedle) scrollToSearchMark(firstMark, detailThread);
 }
 
 function applyTweetThreadHighlights(highlights, editing = false) {
@@ -1921,7 +1992,7 @@ function applyThreadHighlights(threadEl, rowSelector, textSelector, originalText
     if (original === undefined) return;
 
     if (byTarget.size === 0) {
-      textEl.textContent = original;
+      setTextWithSearchMarks(textEl, original, threadEl.dataset.searchNeedle || "");
     } else if (byTarget.has(key)) {
       renderTextWithHighlight(textEl, original, byTarget.get(key), editing);
     } else {
@@ -3377,6 +3448,7 @@ let loadedSumoneCards = []; // [{id, data}]
 let sumoneEditTargetId = null; // null = 새로 만드는 중, 아니면 그 id의 카드를 수정하는 중
 let currentSumoneDetailId = null;
 let currentSumoneDetailData = null;
+let currentSumoneSearchNeedle = ""; // 이 카드를 연 목록의 검색어(형광펜용), 검색 중이 아니면 ""
 let currentSumoneComments = { user: [], admin: [] }; // 카드 하나당 코멘트 대상이 하나뿐이라 Map이 필요 없음
 
 function switchSection(section, gallerySub) {
@@ -4786,7 +4858,7 @@ function renderKakaoCardGrid() {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "card";
-    card.addEventListener("click", () => openKakaoDetail(id, data));
+    card.addEventListener("click", () => openKakaoDetail(id, data, searchNeedles.kakao));
 
     const dateEl = document.createElement("p");
     dateEl.className = "kakao-card-date";
@@ -4797,7 +4869,9 @@ function renderKakaoCardGrid() {
   });
 }
 
-async function openKakaoDetail(id, data) {
+// searchNeedle는 openDetail과 같은 뜻입니다(검색 중인 목록에서 열었을 때 형광펜 + 자동 스크롤).
+async function openKakaoDetail(id, data, searchNeedle) {
+  const sameCardReopen = currentKakaoDetailId === id;
   currentKakaoDetailId = id;
   currentKakaoDetailData = data;
   markCardSeen("kakao", id);
@@ -4821,6 +4895,11 @@ async function openKakaoDetail(id, data) {
   const meSet = new Set((data.messages || []).filter((m) => m.isMe).map((m) => m.sender));
   const meSender = meSet.size ? Array.from(meSet)[0] : null;
   renderKakaoThread(kakaoDetailThread, data.messages || [], meSender, { cardId: id });
+
+  const needle =
+    searchNeedle !== undefined ? searchNeedle : sameCardReopen ? kakaoDetailThread.dataset.searchNeedle || "" : "";
+  const firstMark = markSearchInThread(kakaoDetailThread, ".kakao-bubble", needle);
+  if (searchNeedle) scrollToSearchMark(firstMark, kakaoDetailThread);
 }
 
 // 화면만 닫습니다(히스토리는 건드리지 않음). 폰 뒤로가기(popstate)가 이미 히스토리를
@@ -5189,7 +5268,7 @@ function renderSumoneCardGrid() {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "card";
-    card.addEventListener("click", () => openSumoneDetail(id, data));
+    card.addEventListener("click", () => openSumoneDetail(id, data, searchNeedles.sumone));
 
     const titleEl = document.createElement("p");
     titleEl.className = "sumone-card-title";
@@ -5249,7 +5328,11 @@ sumoneFormSaveBtn.addEventListener("click", async () => {
 });
 
 // ---------- SumOne 카드 상세 보기 ----------
-async function openSumoneDetail(id, data) {
+// searchNeedle는 openDetail과 같은 뜻입니다(내용 글의 검색어에 형광펜 + 첫 검색어로 자동 스크롤).
+async function openSumoneDetail(id, data, searchNeedle) {
+  const sameCardReopen = currentSumoneDetailId === id;
+  currentSumoneSearchNeedle =
+    searchNeedle !== undefined ? searchNeedle : sameCardReopen ? currentSumoneSearchNeedle : "";
   currentSumoneDetailId = id;
   currentSumoneDetailData = data;
   markCardSeen("sumone", id);
@@ -5275,6 +5358,7 @@ async function openSumoneDetail(id, data) {
 
   renderSumoneDetail();
   sumoneDetailPanel.scrollTop = 0;
+  if (searchNeedle) scrollToSearchMark(sumoneDetailContent.querySelector("mark.search-hit-mark"), sumoneDetailContent);
 }
 
 function renderSumoneDetail() {
@@ -5284,7 +5368,7 @@ function renderSumoneDetail() {
   sumoneDetailImage.hidden = !imgSrc;
   // 트위터 백업과 같은 이미지 원본 보기 창으로 엽니다.
   sumoneDetailImage.onclick = imgSrc ? () => openImageViewer(imgSrc) : null;
-  sumoneDetailContent.textContent = data.content || "";
+  setTextWithSearchMarks(sumoneDetailContent, data.content || "", currentSumoneSearchNeedle);
   renderSumoneCommentStack();
 }
 
@@ -5294,6 +5378,7 @@ function closeSumoneDetailView() {
   sumoneDetailModal.hidden = true;
   currentSumoneDetailId = null;
   currentSumoneDetailData = null;
+  currentSumoneSearchNeedle = "";
   closeSumoneCommentPanel();
   renderSumoneCardGrid();
 }

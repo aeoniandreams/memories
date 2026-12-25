@@ -3536,3 +3536,13 @@ span.kakao-like-btn {
     padding: 18px;
   }
 }
+
+/* 검색 중인 목록에서 카드를 열었을 때 그 카드 안의 검색어를 칠하는 파란 형광펜(코멘트 발췌 표시와 같은 색). */
+mark.search-hit-mark {
+  background: var(--highlight-bg);
+  color: inherit;
+  border-radius: 3px;
+  padding: 1px 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
