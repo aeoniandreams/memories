@@ -334,7 +334,7 @@ h1 {
 
 /* 상단바 검색창(X/카카오톡/SumOne 화면). 데스크탑에서는 제목(memories)과 오른쪽 버튼들 사이
    가운데에 놓입니다. 폭이 좁은 화면(600px 이하)에서는 상단바가 비좁아서, 돋보기 버튼
-   (.header-search-toggle)을 눌렀을 때만 상단바 아래 줄에 펼쳐집니다(html.search-open). */
+   (.header-search-toggle)을 눌렀을 때만 그 화면 상단바 아래 줄에 펼쳐집니다(.app-header.search-open). */
 .header-search {
   position: relative;
   display: flex;
@@ -422,7 +422,7 @@ h1 {
     max-width: none;
     margin: 12px 0 0;
   }
-  html.search-open .header-search {
+  .app-header.search-open .header-search {
     display: flex;
   }
   /* 16px 미만이면 iOS 사파리가 입력창을 누를 때 화면을 확대해버립니다. */

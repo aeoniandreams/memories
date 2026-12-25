@@ -141,7 +141,6 @@ let editTargetCardId = null; // 설정되어 있으면 이 카드의 메시지 �
 let loadedCards = []; // 홈 화면에 로드된 카드 목록 (정렬/필터 전환 시 재요청 없이 재사용)
 let sortDirection = "desc"; // "desc" = 최신순, "asc" = 오래된순
 let filterTag = ""; // 빈 문자열이면 전체 태그
-let searchNeedle = ""; // 상단바 검색어(공백 정리·소문자). 빈 문자열이면 검색 중이 아님
 let isAdmin = false;
 
 // ---------- 알림 상태 ----------
@@ -602,20 +601,28 @@ document.addEventListener(
 );
 
 // ---------- 상단바 검색 ----------
-// X/카카오톡/SumOne 세 화면의 상단바에 같은 검색창이 하나씩 있고(.header-search-input), 검색어는
-// 세 화면이 공유합니다. 검색어가 들어 있는 대화의 카드만 목록에 남기며, 카드 안 어디에 들어
-// 있는지는 따로 표시하지 않습니다. 대소문자는 구분하지 않고 검색어 전체(띄어쓰기 포함)가 그대로
-// 들어 있는 경우만 맞는 것으로 칩니다. 검색 대상은 카드에 저장된 글(대화 내용, 이름/아이디, 태그,
-// 이미지 코멘트, SumOne은 제목/내용)이며, 나중에 따로 달린 코멘트(별도 컬렉션)는 포함하지 않습니다.
+// X/카카오톡/SumOne 세 화면의 상단바에 각각 검색창이 하나씩 있고(.header-search-input), 검색어도
+// 화면마다 따로입니다(한 화면에서 입력한 검색어가 다른 화면에는 적용되지 않음). 검색어가 들어 있는
+// 대화의 카드만 목록에 남기며, 카드 안 어디에 들어 있는지는 따로 표시하지 않습니다. 대소문자는
+// 구분하지 않고 검색어 전체(띄어쓰기 포함)가 그대로 들어 있는 경우만 맞는 것으로 칩니다.
+// 검색 대상: X는 대화 내용/이름/아이디/태그/이미지 코멘트 + 그 카드의 모든 코멘트, 카카오톡은
+// 대화 내용/보낸 사람/방 이름 + 그 카드의 모든 코멘트, SumOne은 제목/내용 + 그 카드의 모든 코멘트.
+// 코멘트는 카드 하위 컬렉션이라 알림용 collectionGroup 실시간 구독(loadNotifEntries)이 받아올 때
+// 함께 검색용 글 목록(commentSearchTexts)으로 만들어 둡니다.
 const SEARCH_EMPTY_TEXT = "검색 결과가 없어요.";
+const searchNeedles = { x: "", kakao: "", sumone: "" }; // 공백 정리·소문자 처리된 검색어, 빈 문자열이면 검색 중이 아님
+const commentSearchTexts = { x: new Map(), kakao: new Map(), sumone: new Map() }; // section -> cardId -> string[]
+const SEARCH_SECTION_BY_VIEW_ID = { "app-view": "x", "kakao-app-view": "kakao", "sumone-app-view": "sumone" };
 function normalizeSearchText(value) {
   return String(value == null ? "" : value).normalize("NFC").toLowerCase();
 }
-function searchPartsMatch(parts) {
-  return parts.some((p) => typeof p === "string" && p && normalizeSearchText(p).includes(searchNeedle));
+function searchPartsMatch(section, cardId, parts) {
+  const needle = searchNeedles[section];
+  const all = parts.concat(commentSearchTexts[section].get(cardId) || []);
+  return all.some((p) => typeof p === "string" && p && normalizeSearchText(p).includes(needle));
 }
-function xCardMatchesSearch(data) {
-  if (!searchNeedle) return true;
+function xCardMatchesSearch(id, data) {
+  if (!searchNeedles.x) return true;
   const parts = Array.isArray(data.tags) ? [...data.tags] : [];
   (data.messages || []).forEach((m) => {
     parts.push(m.text, m.nickname, m.handle);
@@ -623,17 +630,44 @@ function xCardMatchesSearch(data) {
       if (img && typeof img === "object") parts.push(img.comment);
     });
   });
-  return searchPartsMatch(parts);
+  return searchPartsMatch("x", id, parts);
 }
-function kakaoCardMatchesSearch(data) {
-  if (!searchNeedle) return true;
+function kakaoCardMatchesSearch(id, data) {
+  if (!searchNeedles.kakao) return true;
   const parts = [data.roomName];
   (data.messages || []).forEach((m) => parts.push(m.text, m.sender));
-  return searchPartsMatch(parts);
+  return searchPartsMatch("kakao", id, parts);
 }
-function sumoneCardMatchesSearch(data) {
-  if (!searchNeedle) return true;
-  return searchPartsMatch([data.title, data.content]);
+function sumoneCardMatchesSearch(id, data) {
+  if (!searchNeedles.sumone) return true;
+  return searchPartsMatch("sumone", id, [data.title, data.content]);
+}
+// 코멘트 구독 결과(snap)에서 카드별 검색용 글 목록을 만듭니다: 관리자/유저 코멘트 전부, 글 블록의 본문만
+// (이미지 블록은 글이 없으니 제외).
+function buildCommentSearchTexts(snap) {
+  const byCard = new Map();
+  snap.forEach((docSnap) => {
+    const cardId = docSnap.ref.parent.parent.id;
+    const data = normalizeCommentDoc(docSnap.data());
+    ["admin", "user"].forEach((role) => {
+      (data[role] || []).forEach((entry) => {
+        getCommentBlocks(entry).forEach((b) => {
+          if (b && b.type !== "image" && typeof b.text === "string" && b.text) {
+            const list = byCard.get(cardId) || [];
+            list.push(b.text);
+            byCard.set(cardId, list);
+          }
+        });
+      });
+    });
+  });
+  return byCard;
+}
+function renderSectionGrid(section) {
+  if (section === "x") renderCardGrid();
+  else if (section === "kakao") {
+    if (kakaoCardsLoaded) renderKakaoCardGrid();
+  } else if (sumoneCardsLoaded) renderSumoneCardGrid();
 }
 // 빈 화면 문구: 카드는 있는데 검색 때문에 하나도 안 남았으면 검색 결과 없음 문구를, 아니면 원래
 // 문구(HTML에 적어둔 것)를 보여줍니다.
@@ -642,64 +676,53 @@ function setEmptyStateText(el, searchMiss) {
   el.textContent = searchMiss ? SEARCH_EMPTY_TEXT : el.dataset.defaultText;
 }
 
-const headerSearchInputs = Array.from(document.querySelectorAll(".header-search-input"));
-const headerSearchClearBtns = Array.from(document.querySelectorAll(".header-search-clear"));
-const headerSearchToggleBtns = Array.from(document.querySelectorAll(".header-search-toggle"));
-let searchDebounceTimer = null;
-function applySearchNow(raw) {
-  searchNeedle = normalizeSearchText(String(raw).trim());
-  headerSearchToggleBtns.forEach((b) => b.classList.toggle("has-query", !!searchNeedle));
-  renderCardGrid();
-  if (kakaoCardsLoaded) renderKakaoCardGrid();
-  if (sumoneCardsLoaded) renderSumoneCardGrid();
+// 검색창 하나(입력칸/지우기 버튼/돋보기 버튼)는 자기가 속한 화면(.view)의 검색어만 다룹니다.
+let searchDebounceTimers = {};
+function applySearchNow(section, view, raw) {
+  searchNeedles[section] = normalizeSearchText(String(raw).trim());
+  const toggle = view.querySelector(".header-search-toggle");
+  if (toggle) toggle.classList.toggle("has-query", !!searchNeedles[section]);
+  renderSectionGrid(section);
 }
-function setSearchInputs(value, except) {
-  headerSearchInputs.forEach((input) => {
-    if (input !== except) input.value = value;
-  });
-  headerSearchClearBtns.forEach((b) => {
-    b.hidden = value === "";
-  });
-}
-headerSearchInputs.forEach((input) => {
+document.querySelectorAll(".header-search-input").forEach((input) => {
+  const view = input.closest(".view");
+  const section = SEARCH_SECTION_BY_VIEW_ID[view.id];
+  const clearBtn = view.querySelector(".header-search-clear");
+  const clearAll = () => {
+    input.value = "";
+    clearBtn.hidden = true;
+    clearTimeout(searchDebounceTimers[section]);
+    applySearchNow(section, view, "");
+  };
   input.addEventListener("input", () => {
-    setSearchInputs(input.value, input);
-    clearTimeout(searchDebounceTimer);
-    searchDebounceTimer = setTimeout(() => applySearchNow(input.value), 150);
+    clearBtn.hidden = input.value === "";
+    clearTimeout(searchDebounceTimers[section]);
+    searchDebounceTimers[section] = setTimeout(() => applySearchNow(section, view, input.value), 150);
   });
   input.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || input.value === "") return;
     e.preventDefault();
-    input.value = "";
-    setSearchInputs("");
-    clearTimeout(searchDebounceTimer);
-    applySearchNow("");
+    clearAll();
   });
-});
-headerSearchClearBtns.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    setSearchInputs("");
-    clearTimeout(searchDebounceTimer);
-    applySearchNow("");
-    const visibleInput = headerSearchInputs.find((i) => i.offsetParent !== null);
-    if (visibleInput) visibleInput.focus();
+  clearBtn.addEventListener("click", () => {
+    clearAll();
+    input.focus();
   });
-});
-// 폭이 좁은 화면(600px 이하)에서는 돋보기 버튼으로 검색 줄을 펼치고 접습니다.
-headerSearchToggleBtns.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const open = document.documentElement.classList.toggle("search-open");
-    if (!open) return;
-    const visibleInput = headerSearchInputs.find((i) => i.offsetParent !== null);
-    if (visibleInput) visibleInput.focus();
-  });
+  // 폭이 좁은 화면(600px 이하)에서는 돋보기 버튼으로 이 화면의 검색 줄을 펼치고 접습니다.
+  const toggleBtn = view.querySelector(".header-search-toggle");
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", () => {
+      const open = view.querySelector(".app-header").classList.toggle("search-open");
+      if (open) input.focus();
+    });
+  }
 });
 
 function renderCardGrid() {
   cardGrid.innerHTML = "";
 
-  const filtered = loadedCards.filter(({ data }) => {
-    if (!xCardMatchesSearch(data)) return false;
+  const filtered = loadedCards.filter(({ id, data }) => {
+    if (!xCardMatchesSearch(id, data)) return false;
     const tags = Array.isArray(data.tags) ? data.tags : [];
     if (filterTag === "") return true;
     if (filterTag === NO_TAG_FILTER_VALUE) return tags.length === 0;
@@ -708,7 +731,7 @@ function renderCardGrid() {
 
   if (filtered.length === 0) {
     emptyState.textContent =
-      searchNeedle && loadedCards.length > 0
+      searchNeedles.x && loadedCards.length > 0
         ? SEARCH_EMPTY_TEXT
         : filterTag
           ? "이 태그가 붙은 대화가 없어요."
@@ -4783,7 +4806,7 @@ async function loadKakaoCards() {
 
 function renderKakaoCardGrid() {
   kakaoCardGrid.innerHTML = "";
-  const visibleKakaoCards = loadedKakaoCards.filter(({ data }) => kakaoCardMatchesSearch(data));
+  const visibleKakaoCards = loadedKakaoCards.filter(({ id, data }) => kakaoCardMatchesSearch(id, data));
   if (visibleKakaoCards.length === 0) {
     setEmptyStateText(kakaoEmptyState, loadedKakaoCards.length > 0);
     kakaoEmptyState.hidden = false;
@@ -5188,7 +5211,7 @@ async function loadSumoneCards() {
 
 function renderSumoneCardGrid() {
   sumoneCardGrid.innerHTML = "";
-  const visibleSumoneCards = loadedSumoneCards.filter(({ data }) => sumoneCardMatchesSearch(data));
+  const visibleSumoneCards = loadedSumoneCards.filter(({ id, data }) => sumoneCardMatchesSearch(id, data));
   if (visibleSumoneCards.length === 0) {
     setEmptyStateText(sumoneEmptyState, loadedSumoneCards.length > 0);
     sumoneEmptyState.hidden = false;
@@ -5705,6 +5728,9 @@ function loadNotifEntries() {
             collectionGroup(db, subcollectionName),
             (snap) => {
               notifEntriesBySection[section] = buildNotifEntriesFromSnapshot(snap, section, fixedTargetKey);
+              commentSearchTexts[section] = buildCommentSearchTexts(snap);
+              // 코멘트 내용이 바뀌거나 처음 도착했을 때, 그 화면에서 검색 중이면 결과를 다시 거릅니다.
+              if (searchNeedles[section]) renderSectionGrid(section);
               rebuildNotifEntriesCache();
               if (first) {
                 first = false;
@@ -5734,6 +5760,9 @@ function stopNotifListeners() {
   notifEntriesBySection.x = [];
   notifEntriesBySection.kakao = [];
   notifEntriesBySection.sumone = [];
+  commentSearchTexts.x = new Map();
+  commentSearchTexts.kakao = new Map();
+  commentSearchTexts.sumone = new Map();
 }
 
 // 알림은 "상대가 쓴 코멘트"만 보이게 합니다: 관리자(message-circle/coffee
