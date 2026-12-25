@@ -47,7 +47,6 @@ const loginView = document.getElementById("login-view");
 const appView = document.getElementById("app-view");
 const loginForm = document.getElementById("login-form");
 const loginError = document.getElementById("login-error");
-const logoutBtn = document.getElementById("logout-btn");
 const themeToggleBtns = document.querySelectorAll(".theme-toggle-btn");
 const notifBellBtns = document.querySelectorAll(".notif-bell-btn");
 const notifBellDots = document.querySelectorAll(".notif-bell-dot");
@@ -72,9 +71,7 @@ const sidebarLatestComment = document.getElementById("sidebar-latest-comment");
 const sidebarLatestCommentDate = document.getElementById("sidebar-latest-comment-date");
 const sidebarMenuBtns = document.querySelectorAll(".sidebar-menu-btn");
 const kakaoAppView = document.getElementById("kakao-app-view");
-const kakaoLogoutBtn = document.getElementById("kakao-logout-btn");
 const sumoneAppView = document.getElementById("sumone-app-view");
-const sumoneLogoutBtn = document.getElementById("sumone-logout-btn");
 
 const sortToggleBtn = document.getElementById("sort-toggle-btn");
 const tagFilterDropdown = document.getElementById("tag-filter-dropdown");
@@ -465,9 +462,8 @@ loginForm.addEventListener("submit", async (e) => {
   }
 });
 
-logoutBtn.addEventListener("click", () => signOut(auth));
-kakaoLogoutBtn.addEventListener("click", () => signOut(auth));
-sumoneLogoutBtn.addEventListener("click", () => signOut(auth));
+// 로그아웃 버튼은 사이드바 맨 윗줄(오른쪽)에 하나만 있습니다.
+document.getElementById("sidebar-logout-btn").addEventListener("click", () => signOut(auth));
 
 // ---------- 홈: 카드 목록 ----------
 async function loadCards() {
@@ -3515,7 +3511,6 @@ const sidebarGalleryHead = document.getElementById("sidebar-gallery-head");
 const sidebarGallerySublist = document.getElementById("sidebar-gallery-sublist");
 const gallerySubBtns = document.querySelectorAll(".app-sidebar-sub-btn");
 const galleryAppView = document.getElementById("gallery-app-view");
-const galleryLogoutBtn = document.getElementById("gallery-logout-btn");
 const gallerySubcategoryTitle = document.getElementById("gallery-subcategory-title");
 const galleryMasonry = document.getElementById("gallery-masonry");
 const galleryEmptyState = document.getElementById("gallery-empty-state");
@@ -3526,7 +3521,6 @@ const galleryManageSaveBtn = document.getElementById("gallery-manage-save-btn");
 const galleryManageAddBtn = document.getElementById("gallery-manage-add-btn");
 const galleryManageList = document.getElementById("gallery-manage-list");
 
-galleryLogoutBtn.addEventListener("click", () => signOut(auth));
 
 let currentGallerySub = GALLERY_SUBCATEGORIES[0].id;
 let galleryImagesLoaded = false; // Gallery 섹션에 처음 들어갈 때 전체를 한 번만 불러옵니다
