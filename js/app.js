@@ -403,6 +403,7 @@ onAuthStateChanged(auth, (user) => {
       isAdmin = user.email === ADMIN_EMAIL;
       applyAdminUI();
       currentUid = user.uid;
+      loadSiteImages(user.uid);
       loadCards();
       loadSeenMaps().then(loadNotifEntries).then(() => {
         // 카드 목록이 이미 그려졌을 수 있어서(위 loadCards가 비동기라 순서가
@@ -2624,17 +2625,48 @@ function renderCommentBlocksView(container, blocks) {
 // 와인=모자 쓴 캐릭터, 커피=긴 머리 캐릭터. 다른 종류(말풍선 등)는 그대로입니다.
 // 이미지는 "가장 위의 글 박스" 하나에만 붙습니다(글 박스가 여러 개여도, 이미지 박스가
 // 먼저 나와도 마찬가지). 글 박스가 하나도 없는 코멘트(이미지뿐)는 이미지 박스 맨 위에 붙입니다.
-const COMMENT_TYPE_AVATARS = {
+// 캐릭터 이미지는 공개 저장소(GitHub Pages)에 두지 않고 Firestore의 siteImages 컬렉션
+// (문서 id = wine / coffee, 필드 dataUrl)에 저장합니다. 규칙상 로그인한 사람만 읽고 관리자만
+// 쓸 수 있어서, 로그인하지 않으면 이미지를 받을 방법이 없습니다. 로그인한 직후 loadSiteImages()가
+// 불러오고, 아직 못 불러왔거나 문서가 없으면 이미지 없이 글만 보입니다.
+// (이전 단계: 문서가 없을 때만 저장소 안의 옛 파일로 대체합니다. 옮기기가 끝나면 이 대체 경로와
+// 저장소의 images/comment 폴더를 함께 지웁니다.)
+const SITE_IMAGE_FALLBACK_PATHS = {
   wine: "images/comment/wine.webp",
   coffee: "images/comment/coffee.webp",
+};
+const siteImageUrls = {};
+let siteImagesLoadedFor = null; // 마지막으로 불러온 사용자 uid(같은 사람은 다시 안 불러옴)
+async function loadSiteImages(uid) {
+  if (siteImagesLoadedFor === uid) return;
+  siteImagesLoadedFor = uid;
+  await Promise.all(
+    Object.keys(SITE_IMAGE_FALLBACK_PATHS).map(async (id) => {
+      try {
+        const snap = await getDoc(doc(db, "siteImages", id));
+        const dataUrl = snap.exists() ? snap.data().dataUrl : null;
+        if (typeof dataUrl === "string" && dataUrl.startsWith("data:image/")) siteImageUrls[id] = dataUrl;
+      } catch (err) {
+        console.error("사이트 이미지 불러오기 실패:", id, err);
+        siteImagesLoadedFor = null; // 다음에 다시 시도할 수 있게
+      }
+    })
+  );
+}
+function getSiteImageSrc(id) {
+  return siteImageUrls[id] || SITE_IMAGE_FALLBACK_PATHS[id] || "";
+}
+const COMMENT_TYPE_AVATARS = {
+  wine: "wine",
+  coffee: "coffee",
 };
 // SumOne 부가 기록(message-circle-heart)은 좌/우 두 사람의 채팅처럼 보여줍니다. 말풍선
 // 모양 없이 글만 좌/우 정렬하고, 글 위에 이름, 프사 자리(좌/우)에는 캐릭터 이미지를
 // 넣습니다. 좌측(中)은 모자 캐릭터(와인 이미지), 우측(珠)은 긴 머리 캐릭터(커피 이미지).
 // 이름: 좌측 中也, 우측 윤을 히라가나로 쓴 ゆん.
 const NOTE_CHAT_SIDES = {
-  left: { name: "中也", avatar: "images/comment/wine.webp" },
-  right: { name: "ゆん", avatar: "images/comment/coffee.webp" },
+  left: { name: "中也", avatarId: "wine" },
+  right: { name: "ゆん", avatarId: "coffee" },
 };
 function renderNoteChatView(container, blocks) {
   // 같은 쪽 글이 연달아 나오면 한 묶음으로 쳐서 이름/프사는 첫 글에만 보여줍니다(카카오톡
@@ -2665,7 +2697,7 @@ function renderNoteChatView(container, blocks) {
     if (isFirstOfRun) {
       const avatar = document.createElement("img");
       avatar.className = "note-chat-avatar";
-      avatar.src = info.avatar;
+      avatar.src = getSiteImageSrc(info.avatarId);
       avatar.alt = "";
       avatarCol.appendChild(avatar);
     }
@@ -2694,7 +2726,8 @@ function renderCommentViewBody(container, entry) {
     renderNoteChatView(container, blocks);
     return;
   }
-  const avatarSrc = entry && COMMENT_TYPE_AVATARS[entry.type];
+  const avatarId = entry && COMMENT_TYPE_AVATARS[entry.type];
+  const avatarSrc = avatarId && getSiteImageSrc(avatarId);
   if (!avatarSrc) {
     renderCommentBlocksView(container, blocks);
     return;
