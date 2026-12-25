@@ -472,6 +472,12 @@ h1 {
 .app-sidebar.open {
   transform: translateX(0);
 }
+/* 데스크탑(768px 이상)에서는 사이드바가 좁아 보여서 240px로 키웁니다. 폰/좁은 화면은 200px 그대로. */
+@media (min-width: 768px) {
+  .app-sidebar {
+    width: 240px;
+  }
+}
 
 /* 맨 윗줄: 왼쪽 menu(닫기) 아이콘, 오른쪽 앱 설명(?) 아이콘. 아래 디데이와의 간격은 3px
    (사이드바 gap 4px - 1px)입니다. */
