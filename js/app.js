@@ -2332,6 +2332,25 @@ function buildSafeCommentFragment(html) {
 function setCommentText(el, block) {
   if (block.html) el.replaceChildren(buildSafeCommentFragment(block.html));
   else el.textContent = block.text || "";
+  colorCommentLeadingBracket(el);
+}
+
+// 글 맨 앞의 말머리("[2026] 내용"의 "[2026]")를 포인트색(파란색)으로 보여줍니다. 보기 화면에서
+// 그릴 때만 입히고 저장된 글은 건드리지 않아서, 예전 코멘트에도 똑같이 적용됩니다. 글이 "["로
+// 바로 시작하고 같은 글 조각 안에서 "]"로 닫히는 경우만 해당하며, 이미 직접 색(회색/파란색)을
+// 입힌 글이면 그 색을 그대로 둡니다.
+function colorCommentLeadingBracket(el) {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const first = walker.nextNode();
+  if (!first) return;
+  const m = first.nodeValue.match(/^\[[^\[\]\n]+\]/);
+  if (!m) return;
+  if (first.parentElement && first.parentElement.closest(".cm-gray, .cm-accent, .cm-plain")) return;
+  first.splitText(m[0].length);
+  const span = document.createElement("span");
+  span.className = "comment-leading-tag";
+  span.textContent = m[0];
+  first.replaceWith(span);
 }
 
 // 저장할 글 블록을 만듭니다. 서식(<s>, <span>)이 실제로 하나도 없으면 html은 저장하지 않습니다.

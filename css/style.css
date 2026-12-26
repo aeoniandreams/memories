@@ -1836,6 +1836,9 @@ mark.comment-highlight-mark {
 .comment-rich-editor font[color="#010203"] {
   color: var(--accent);
 }
+.comment-leading-tag {
+  color: var(--accent);
+}
 .cm-gray,
 .comment-rich-editor font[color="#010204"] {
   color: var(--muted-pale);
