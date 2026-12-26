@@ -928,7 +928,7 @@ h1 {
   transition: border-color 0.15s;
 }
 /* 새 코멘트가 달린 카드는 테두리를 테마 컬러로 강조합니다. 카드를 열어
-   확인하면(코멘트 점과 함께) 다시 원래 테두리로 돌아옵니다. */
+   확인하면 다시 원래 테두리로 돌아옵니다. */
 .card.has-new-comment {
   border-color: var(--accent);
 }
