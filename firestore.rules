@@ -100,6 +100,18 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // 접속 기록(사이드바 "접속 기록", 관리자 전용). 일반 모드 계정이 사이트를 열 때마다 문서 하나를
+    // 만들 수 있고(본인 uid/이메일과 서버 시각만 담을 수 있음, 고치거나 지울 수는 없음), 읽는 건
+    // 관리자만 됩니다.
+    match /visitLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if request.auth != null && !isAdmin()
+        && request.resource.data.keys().hasOnly(["uid", "email", "at"])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.at == request.time;
+    }
+
     // 알림창은 collectionGroup(전체 카드를 통틀어 tweetComments/kakaoComments/
     // sumoneComments를 한 번에 조회)으로 코멘트를 모아 옵니다. 그런데 위의
     // match /cards/{cardId} { match /tweetComments/{messageId} {...} } 같은

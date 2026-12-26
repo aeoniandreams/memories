@@ -21,6 +21,7 @@ import {
   onSnapshot,
   query,
   orderBy,
+  limit,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -422,6 +423,8 @@ onAuthStateChanged(auth, (user) => {
       isAdmin = user.email === ADMIN_EMAIL;
       applyAdminUI();
       currentUid = user.uid;
+      if (isAdmin) refreshLatestVisit();
+      else recordVisit(user);
       loadCards();
       loadSeenMaps().then(loadNotifEntries).then(() => {
         // 카드 목록이 이미 그려졌을 수 있어서(위 loadCards가 비동기라 순서가
@@ -466,6 +469,7 @@ function applyAdminUI() {
   sumoneDetailEditBtn.hidden = !isAdmin;
   sumoneDetailDeleteBtn.hidden = !isAdmin;
   galleryManageBtn.hidden = !isAdmin;
+  document.getElementById("sidebar-visit-log").hidden = !isAdmin;
 }
 
 loginForm.addEventListener("submit", async (e) => {
@@ -1746,6 +1750,11 @@ window.addEventListener("popstate", () => {
       imageViewerSourceItem.classList.remove("revealed");
       imageViewerSourceItem = null;
     }
+    return;
+  }
+  if (!visitLogModal.hidden) {
+    visitLogHistoryPushed = false;
+    visitLogModal.hidden = true;
     return;
   }
   if (!appInfoModal.hidden) {
@@ -3625,6 +3634,7 @@ function closeSidebar() {
 sidebarMenuBtns.forEach((btn) => {
   btn.addEventListener("click", () => {
     updateSidebarDday();
+    if (isAdmin) refreshLatestVisit();
     appSidebar.classList.toggle("open");
   });
 });
@@ -4011,6 +4021,96 @@ galleryManageSaveBtn.addEventListener("click", async () => {
   } finally {
     galleryManageSaveBtn.disabled = false;
   }
+});
+
+// ---------- 접속 기록 (관리자 전용) ----------
+// 일반 모드 계정이 사이트를 열 때마다(로그인 직후, 또는 로그인된 채로 페이지를 열 때) visitLogs에
+// 문서 하나를 쌓습니다. 저장하는 건 계정(uid/이메일)과 연 시각(서버 시각)뿐이고, 기기/화면/위치 같은
+// 정보는 일부러 저장하지 않습니다. 읽기는 관리자만 되고(firestore.rules), 관리자 본인의 접속은
+// 기록하지 않습니다.
+const sidebarVisitLog = document.getElementById("sidebar-visit-log");
+const sidebarVisitLogDate = document.getElementById("sidebar-visit-log-date");
+const visitLogModal = document.getElementById("visit-log-modal");
+const visitLogCloseBtn = document.getElementById("visit-log-close-btn");
+const visitLogList = document.getElementById("visit-log-list");
+let visitLogHistoryPushed = false;
+
+function recordVisit(user) {
+  addDoc(collection(db, "visitLogs"), { uid: user.uid, email: user.email, at: serverTimestamp() }).catch((e) => {
+    console.warn("접속 기록을 남기지 못했습니다.", e);
+  });
+}
+
+// ms 타임스탬프를 "0000.00.00. 오후 3:12" 형식으로 바꿉니다.
+function formatDotDateTime(ms) {
+  const d = new Date(ms);
+  const h = d.getHours();
+  const period = h < 12 ? "오전" : "오후";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${formatDotDate(ms)} ${period} ${h12}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+async function refreshLatestVisit() {
+  try {
+    const snap = await getDocs(query(collection(db, "visitLogs"), orderBy("at", "desc"), limit(1)));
+    const at = snap.empty ? null : snap.docs[0].data().at;
+    sidebarVisitLogDate.textContent = at ? formatDotDateTime(at.toMillis()) : "기록 없음";
+  } catch (e) {
+    console.warn("접속 기록을 불러오지 못했습니다.", e);
+    sidebarVisitLogDate.textContent = "불러오지 못함";
+  }
+}
+
+async function openVisitLog() {
+  visitLogModal.hidden = false;
+  if (!visitLogHistoryPushed) {
+    history.pushState({ memoriesVisitLogOpen: true }, "");
+    visitLogHistoryPushed = true;
+  }
+  visitLogList.textContent = "불러오는 중...";
+  try {
+    const snap = await getDocs(query(collection(db, "visitLogs"), orderBy("at", "desc"), limit(300)));
+    visitLogList.replaceChildren();
+    if (snap.empty) {
+      const empty = document.createElement("div");
+      empty.className = "visit-log-empty";
+      empty.textContent = "아직 접속 기록이 없습니다.";
+      visitLogList.appendChild(empty);
+      return;
+    }
+    snap.docs.forEach((d) => {
+      const { at, email } = d.data();
+      if (!at) return;
+      const row = document.createElement("div");
+      row.className = "visit-log-row";
+      const time = document.createElement("span");
+      time.className = "visit-log-time";
+      time.textContent = formatDotDateTime(at.toMillis());
+      const who = document.createElement("span");
+      who.className = "visit-log-who";
+      who.textContent = email || "";
+      row.append(time, who);
+      visitLogList.appendChild(row);
+    });
+  } catch (e) {
+    console.error("접속 기록을 불러오지 못했습니다.", e);
+    visitLogList.textContent = "접속 기록을 불러오지 못했습니다.";
+  }
+}
+function closeVisitLog() {
+  visitLogModal.hidden = true;
+  if (visitLogHistoryPushed) {
+    visitLogHistoryPushed = false;
+    programmaticHistoryBack();
+  }
+}
+sidebarVisitLog.addEventListener("click", () => {
+  openVisitLog();
+  closeSidebar();
+});
+visitLogCloseBtn.addEventListener("click", closeVisitLog);
+visitLogModal.addEventListener("click", (e) => {
+  if (e.target === visitLogModal) closeVisitLog();
 });
 
 // ---------- 앱 설명 (사이드바 하단 물음표 아이콘) ----------
@@ -6440,7 +6540,7 @@ document.addEventListener("click", (e) => {
 // 트위터/카카오톡/SumOne 대화창, 갤러리 관리창, 이미지 원본 보기 중 하나라도 열려 있으면 html에
 // scroll-locked를 붙입니다(실제로 막는 건 CSS, 터치 기기에서만). 대화창의 코멘트 창
 // (바텀시트)이 떠 있는 동안에도 똑같이 잠급니다.
-const SCROLL_LOCK_TARGETS = [detailModal, kakaoDetailModal, sumoneDetailModal, galleryManageModal, imageViewerModal];
+const SCROLL_LOCK_TARGETS = [detailModal, kakaoDetailModal, sumoneDetailModal, galleryManageModal, imageViewerModal, visitLogModal];
 function updateScrollLock() {
   const locked = SCROLL_LOCK_TARGETS.some((modal) => !modal.hidden);
   document.documentElement.classList.toggle("scroll-locked", locked);

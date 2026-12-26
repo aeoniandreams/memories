@@ -3095,6 +3095,58 @@ span.kakao-like-btn {
   color: var(--muted);
 }
 
+/* 사이드바 "접속 기록"(관리자 전용): 최근 코멘트 작성과 같은 모양인데 눌러서 목록을 여는 버튼입니다. */
+.app-sidebar-visit-btn {
+  display: block;
+  width: calc(100% - 16px);
+  margin-left: 8px;
+  padding: 8px 0 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.app-sidebar-visit-btn:hover .app-sidebar-latest-record-date {
+  color: var(--text);
+}
+.app-sidebar-visit-btn .app-sidebar-latest-record-label,
+.app-sidebar-visit-btn .app-sidebar-latest-record-date {
+  display: block;
+}
+.visit-log-body {
+  padding: 22px;
+}
+.visit-log-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+.visit-log-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.visit-log-row:last-child {
+  border-bottom: 0;
+}
+.visit-log-time {
+  font-variant-numeric: tabular-nums;
+}
+.visit-log-who {
+  color: var(--muted);
+  font-size: 12.5px;
+  word-break: break-all;
+  text-align: right;
+}
+.visit-log-empty {
+  color: var(--muted);
+  font-size: 14px;
+}
+
 /* ---------- Gallery 화면: 마소너리 레이아웃 + 호버(모바일은 탭) 오버레이 ----------
    aeoniandreams/lookbook의 홈 화면/레퍼런스 토글 레이아웃을 그대로 참고했습니다.
    컬럼 배치는 CSS가 아니라 JS(js/app.js의 layoutGalleryMasonry)가 담당합니다 —
