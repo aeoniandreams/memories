@@ -382,13 +382,43 @@ function escapeForAttr(str) {
   return String(str || "").replace(/"/g, "&quot;");
 }
 
+// X(트위터) 프로필 사진 주소는 타임라인에서 줄인 작은 버전(..._normal.jpg는 48x48px,
+// _bigger는 73x73px 등)인 경우가 많은데, 북마클릿이 그 주소를 그대로 저장해서 화면에서
+// 흐려 보였습니다. 같은 사진의 400x400 버전 주소(..._400x400.jpg)로 바꿔서 보여줍니다.
+// 저장된 주소 자체는 건드리지 않고 보여줄 때만 바꾸기 때문에 예전 카드에도 그대로
+// 적용됩니다. 트위터 프로필 사진 주소가 아니거나 이미 크기 표시가 없는 주소는 그대로 둡니다.
+function upgradeTwitterAvatarUrl(url) {
+  try {
+    const u = new URL(url);
+    if (u.hostname !== "pbs.twimg.com") return url;
+    const m = u.pathname.match(/^(\/profile_images\/.+)_(?:normal|bigger|mini|reasonably_small)(\.[A-Za-z0-9]+)$/);
+    if (!m) return url;
+    u.pathname = m[1] + "_400x400" + m[2];
+    return u.toString();
+  } catch (e) {
+    return url;
+  }
+}
+
 function avatarImg(src, alt, className) {
   const img = document.createElement("img");
   img.className = className || "avatar";
   img.alt = alt || "";
   img.referrerPolicy = "no-referrer";
-  img.src = safeImgSrc(src) || fallbackAvatarDataUri();
-  img.onerror = () => { img.src = fallbackAvatarDataUri(); };
+  const original = safeImgSrc(src);
+  const upgraded = original ? upgradeTwitterAvatarUrl(original) : "";
+  img.src = upgraded || fallbackAvatarDataUri();
+  // 큰 버전을 못 불러오면(주소가 없는 경우 등) 저장된 원래 주소로, 그것도 안 되면 기본 이미지로.
+  let triedOriginal = !upgraded || upgraded === original;
+  img.onerror = () => {
+    if (!triedOriginal) {
+      triedOriginal = true;
+      img.src = original;
+      return;
+    }
+    img.onerror = null;
+    img.src = fallbackAvatarDataUri();
+  };
   return img;
 }
 
