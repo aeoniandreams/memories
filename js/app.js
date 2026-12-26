@@ -423,8 +423,7 @@ onAuthStateChanged(auth, (user) => {
       isAdmin = user.email === ADMIN_EMAIL;
       applyAdminUI();
       currentUid = user.uid;
-      if (isAdmin) refreshLatestVisit();
-      else recordVisit(user);
+      if (!isAdmin) recordVisit(user);
       loadCards();
       loadSeenMaps().then(loadNotifEntries).then(() => {
         // 카드 목록이 이미 그려졌을 수 있어서(위 loadCards가 비동기라 순서가
@@ -3634,7 +3633,6 @@ function closeSidebar() {
 sidebarMenuBtns.forEach((btn) => {
   btn.addEventListener("click", () => {
     updateSidebarDday();
-    if (isAdmin) refreshLatestVisit();
     appSidebar.classList.toggle("open");
   });
 });
@@ -4029,7 +4027,6 @@ galleryManageSaveBtn.addEventListener("click", async () => {
 // 정보는 일부러 저장하지 않습니다. 읽기는 관리자만 되고(firestore.rules), 관리자 본인의 접속은
 // 기록하지 않습니다.
 const sidebarVisitLog = document.getElementById("sidebar-visit-log");
-const sidebarVisitLogDate = document.getElementById("sidebar-visit-log-date");
 const visitLogModal = document.getElementById("visit-log-modal");
 const visitLogCloseBtn = document.getElementById("visit-log-close-btn");
 const visitLogList = document.getElementById("visit-log-list");
@@ -4048,17 +4045,6 @@ function formatDotDateTime(ms) {
   const period = h < 12 ? "오전" : "오후";
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${formatDotDate(ms)} ${period} ${h12}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-
-async function refreshLatestVisit() {
-  try {
-    const snap = await getDocs(query(collection(db, "visitLogs"), orderBy("at", "desc"), limit(1)));
-    const at = snap.empty ? null : snap.docs[0].data().at;
-    sidebarVisitLogDate.textContent = at ? formatDotDateTime(at.toMillis()) : "기록 없음";
-  } catch (e) {
-    console.warn("접속 기록을 불러오지 못했습니다.", e);
-    sidebarVisitLogDate.textContent = "불러오지 못함";
-  }
 }
 
 async function openVisitLog() {

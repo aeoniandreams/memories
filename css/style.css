@@ -3095,24 +3095,28 @@ span.kakao-like-btn {
   color: var(--muted);
 }
 
-/* 사이드바 "접속 기록"(관리자 전용): 최근 코멘트 작성과 같은 모양인데 눌러서 목록을 여는 버튼입니다. */
+/* 사이드바 "접속 기록"(관리자 전용): 시계 아이콘 하나만 있는 버튼이고, 누르면 목록을 엽니다. */
 .app-sidebar-visit-btn {
-  display: block;
-  width: calc(100% - 16px);
-  margin-left: 8px;
-  padding: 8px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-left: 1px; /* 원 안의 아이콘 왼쪽 끝이 위 글자들의 왼쪽(8px)과 맞도록 */
+  padding: 0;
   border: 0;
+  border-radius: 50%;
   background: none;
-  font: inherit;
-  text-align: left;
+  color: var(--muted);
   cursor: pointer;
 }
-.app-sidebar-visit-btn:hover .app-sidebar-latest-record-date {
+.app-sidebar-visit-btn:hover {
   color: var(--text);
+  background: var(--border);
 }
-.app-sidebar-visit-btn .app-sidebar-latest-record-label,
-.app-sidebar-visit-btn .app-sidebar-latest-record-date {
-  display: block;
+.app-sidebar-visit-btn svg {
+  width: 18px;
+  height: 18px;
 }
 .visit-log-body {
   padding: 22px;

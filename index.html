@@ -169,12 +169,11 @@
     <div id="sidebar-latest-comment-date" class="app-sidebar-latest-record-date"></div>
   </div>
 
-  <!-- 접속 기록: 관리자 전용. 일반 모드 계정이 사이트를 연 날짜/시각 중 가장 최근 것을 보여주고,
-       누르면 지난 접속 기록 전체 목록(visitLogs)이 열립니다. 기록하는 건 "연 시각"뿐이고 기기/화면
-       같은 정보는 저장하지 않습니다. 값은 js/app.js의 refreshLatestVisit가 채웁니다. -->
-  <button id="sidebar-visit-log" class="app-sidebar-latest-record app-sidebar-visit-btn" type="button" hidden>
-    <span class="app-sidebar-latest-record-label">접속 기록</span>
-    <span id="sidebar-visit-log-date" class="app-sidebar-latest-record-date"></span>
+  <!-- 접속 기록: 관리자 전용. 시계(lucide clock) 아이콘 하나만 두고, 누르면 일반 모드 계정이 사이트를
+       연 날짜/시각 목록(visitLogs)이 열립니다. 기록하는 건 "연 시각"뿐이고 기기/화면 같은 정보는
+       저장하지 않습니다. -->
+  <button id="sidebar-visit-log" class="app-sidebar-latest-record app-sidebar-visit-btn" type="button" aria-label="접속 기록" title="접속 기록" hidden>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
   </button>
 
   <!-- 사이드바 맨 아래 줄(margin-top:auto). 왼쪽엔 로그아웃 아이콘, 오른쪽엔
