@@ -4062,6 +4062,7 @@ async function refreshLatestVisit() {
 }
 
 async function openVisitLog() {
+  if (!isAdmin) return; // 일반 모드에서는 버튼이 없고, 혹시 열려 해도 열리지 않게 한 번 더 막습니다.
   visitLogModal.hidden = false;
   if (!visitLogHistoryPushed) {
     history.pushState({ memoriesVisitLogOpen: true }, "");
