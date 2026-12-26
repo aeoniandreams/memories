@@ -1025,10 +1025,10 @@ h1 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* X 카드 썸네일의 날짜만 아이디보다 1px 크게(14px). .card-meta 안의
-   자식 span(.card-meta-date)에 적용됩니다. */
+/* X 카드 썸네일의 날짜(.card-meta 안의 자식 span). 아이디와 같은 13px입니다
+   (폰에서는 아래쪽 media query에서 12px로 따로 줄입니다). */
 .card-meta-date {
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .card-text {
