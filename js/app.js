@@ -1215,8 +1215,9 @@ function pinScrollPosition(el, target) {
 
 // ---------- 이전/다음 코멘트로 이동 (대화창 상단바의 위/아래 화살표) ----------
 // 코멘트 보기 버튼 묶음(stackSelector)이 달린 메시지들을 위에서부터 모아, 지금 스크롤 위치 기준으로
-// 바로 앞/뒤 메시지가 화면 위쪽 1/3 지점에 오도록 부드럽게 스크롤합니다. 트위터와 카카오톡의
+// 바로 앞/뒤 코멘트 버튼이 헤더 바로 아래(위쪽 끝)에 오도록 부드럽게 스크롤합니다. 트위터와 카카오톡의
 // 대화창이 같이 씁니다(둘 다 .modal-panel이 스크롤하고, 헤더는 맨 위에 붙어 있습니다).
+const COMMENT_NAV_TOP_GAP = 12; // 헤더와 코멘트 버튼 사이에 두는 여백(px)
 function createCommentNavigator({ modal, thread, stackSelector, prevBtn, nextBtn }) {
   const scroller = modal.querySelector(".modal-panel");
   let last = null; // { index, at } 마지막으로 이동시킨 곳 (연타/끝쪽 보정용)
@@ -1224,13 +1225,12 @@ function createCommentNavigator({ modal, thread, stackSelector, prevBtn, nextBtn
   function getTargets() {
     const header = scroller.querySelector(".modal-header");
     const headerH = header ? header.offsetHeight : 0;
-    const visibleH = scroller.clientHeight - headerH;
     const maxTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
     const scrollerTop = scroller.getBoundingClientRect().top;
     const tops = [];
     thread.querySelectorAll(stackSelector).forEach((stack) => {
       const y = stack.getBoundingClientRect().top - scrollerTop + scroller.scrollTop;
-      const t = Math.round(y - headerH - visibleH * 0.33);
+      const t = Math.round(y - headerH - COMMENT_NAV_TOP_GAP);
       tops.push(Math.min(maxTop, Math.max(0, t)));
     });
     return tops;
